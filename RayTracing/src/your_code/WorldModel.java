@@ -145,6 +145,9 @@ public class WorldModel {
 			Vector3f reflectedColor = calcReflectedLight(incidentRayDirection, intersectionPoint,
 				    intersectionNormal,model,skyBoxImageSphereTexture,depthLevel);
 				returnedColor.add(reflectedColor.mul(intersectedSphereMaterial.kReflection));
+			Vector3f transmissionColor = calcTransmissionLight(incidentRayDirection, intersectionPoint, intersectionNormal, intersectionFromOutsideOfSphere,
+					intersectedSphereMaterial.refractiveIndex, model, skyBoxImageSphereTexture, depthLevel);
+			returnedColor.add(transmissionColor.mul(intersectedSphereMaterial.kTransmission));
 				return returnedColor;
 		}
 		else {
@@ -389,7 +392,14 @@ public class WorldModel {
 	                                      Model model, 
 	                                      SphereTexture skyBoxImageSphereTexture, 
 	                                      int depthLevel) {
-		return null;
+		Vector3f transmissionRayDirection = YoursUtilities.calcTransmissionRay(incidentRayDirection, intersectionNormal,
+				refractiveIndexIntersectedSphere, intersectionFromOutsideOfSphere);
+		if (transmissionRayDirection.length() < 0.001) {
+			return calcReflectedLight(incidentRayDirection, intersectionPoint, intersectionNormal, model, skyBoxImageSphereTexture, depthLevel+1);
+		}
+		Vector3f p = new Vector3f(intersectionPoint).sub(new Vector3f(intersectionNormal).mul((float)0.05));
+		Vector3f transmissionColor = new Vector3f(rayTracing(p,transmissionRayDirection, model, skyBoxImageSphereTexture, depthLevel+1));
+		return transmissionColor ;
 	}
 }
 
