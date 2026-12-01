@@ -184,13 +184,11 @@ public class ObjectModel {
 
 
 		if (worldModel.displayType == DisplayTypeEnum.FACE_EDGES) {
-			
-
-
+			drawLineDDA(intBufferWrapper, vertex1.pointWindowCoordinates, vertex2.pointWindowCoordinates, 1f,  1f, 1f);
+			drawLineDDA(intBufferWrapper, vertex2 .pointWindowCoordinates, vertex3.pointWindowCoordinates, 1f,  1f, 1f);
+			drawLineDDA(intBufferWrapper, vertex3.pointWindowCoordinates, vertex1.pointWindowCoordinates, 1f,  1f, 1f);
 		} else {
-
-
-
+			
 		}
 		
 	}
@@ -217,9 +215,16 @@ public class ObjectModel {
 		int y1round = Math.round(p1.y);
 		int x2round = Math.round(p2.x);
 		int y2round = Math.round(p2.y);
-		
+		// Calculate the horizontal and vertical differences
 		int dx = x2round - x1round;
 		int dy = y2round - y1round;
+		// Handle the degenerate case of a single pixel
+		if (dx == 0 && dy == 0) {
+			intBufferWrapper.setPixel(x1round, y1round, r, g, b);
+		    return;
+		}
+		// Swap endpoints if necessary to ensure positive movement
+		// along the dominant axis
 		if ((dy < (-dx)) || ((dy==-dx)&&(dx<0))) {
 			int temp = x1round;
 			x1round= x2round;
@@ -230,9 +235,29 @@ public class ObjectModel {
 			dx = x2round - x1round;
 			dy = y2round - y1round;
 		}
+		// Determine the dominant axis for DDA rasterization
 		if(dy <= dx){
-			float a= dy/dx;
-			
+			float y;
+			int x;
+			// X is the dominant axis: calculate the Y increment
+			float a = (float)dy/dx;
+			y=y1round;
+			// Iterate along X and round Y only when drawing a pixel
+			for(x=x1round;x<=x2round;x++){
+				intBufferWrapper.setPixel(x, Math.round(y), r, g, b);
+				y=y + a;
+			}
+		}else {
+			float x;
+			int y;
+			// Y is the dominant axis: calculate the X increment
+			float a = (float)dx/dy;
+			x=x1round;
+			// Iterate along Y and round X only when drawing a pixel
+			for(y=y1round;y<=y2round;y++){
+				intBufferWrapper.setPixel( Math.round(x), y, r, g, b);
+				x=x + a;
+			}
 		}
 		
 	}
