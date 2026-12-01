@@ -217,8 +217,23 @@ public class ObjectModel {
 		int y1round = Math.round(p1.y);
 		int x2round = Math.round(p2.x);
 		int y2round = Math.round(p2.y);
-
-
+		
+		int dx = x2round - x1round;
+		int dy = y2round - y1round;
+		if ((dy < (-dx)) || ((dy==-dx)&&(dx<0))) {
+			int temp = x1round;
+			x1round= x2round;
+			x2round = temp;
+			temp=y1round;
+			y1round=y2round;
+			y2round=temp;
+			dx = x2round - x1round;
+			dy = y2round - y1round;
+		}
+		if(dy <= dx){
+			float a= dy/dx;
+			
+		}
 		
 	}
 
