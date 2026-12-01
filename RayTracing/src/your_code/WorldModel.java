@@ -109,12 +109,15 @@ public class WorldModel {
 	 * @return The calculated color for the pixel based on ray tracing and lighting effects. */	
 	private static Vector3f rayTracing(Vector3f incidentRayOrigin, Vector3f incidentRayDirection, Model model,
 			SphereTexture skyBoxImageSphereTexture, int depthLevel) {
+		// stop when the configured recursion depth is reached.
 		if (depthLevel == depthOfRayTracing) {
 		    return new Vector3f(0, 0, 0);
 		}
 		Vector3f returnedColor = new Vector3f();
+		// Find the nearest surface hit along the incident ray:
 		IntersectionResults result = rayIntersection(incidentRayOrigin, incidentRayDirection, model.spheres);
 		if (result != null) {
+			// Read the geometry, material, texture and light for this hit:
 			ModelSphere intersectedSphere = result.intersectedSphere;
 			ModelMaterial intersectedSphereMaterial = model.materials.get(intersectedSphere.materialIndex);
 			Vector3f intersectionPoint = result.intersectionPoint;
@@ -124,9 +127,12 @@ public class WorldModel {
 			Vector3f color = intersectedSphereMaterial.color;
 			float kColor = intersectedSphereMaterial.kColor;
 			Vector3f lightLocation= model.lights.get(0).location;
-			returnedColor.add(new Vector3f(color).mul(kColor));// add the color dot kcolor vector to the returned color vector
+			// Base material color, weighted by kColor:
+			returnedColor.add(new Vector3f(color).mul(kColor));
+			//blend the material Kd with the texture color:
 			Vector3f combinedKd = calcKdCombinedWithTexture(intersectionPoint,intersectedSphere.center,intersectedSphereTexture,
 					intersectedSphereMaterial.kd,intersectedSphereMaterial.kTexture);
+			//compute direct lighting and test visibility of the light:
 			boolean shadow = isPointInShadow(lightLocation, intersectionPoint, intersectionNormal, model);
 			Vector3f lightVector =new Vector3f(lightingEquation(intersectionPoint, intersectionNormal, 
 					lightLocation,combinedKd,
@@ -135,6 +141,7 @@ public class WorldModel {
 			if (!shadow) {
 			    returnedColor.add(lightVector.mul(intersectedSphereMaterial.kDirect));
 			} else {
+				// In shadow, set diffuse and specular coefficients to zero, retain ambient:
 			    lightVector = lightingEquation(intersectionPoint, 
 			    		intersectionNormal,lightLocation
 			    		,new Vector3f(0, 0, 0), new Vector3f(0, 0, 0),
@@ -142,15 +149,19 @@ public class WorldModel {
 			        intersectedSphereMaterial.shininess);
 			    returnedColor.add( lightVector.mul(intersectedSphereMaterial.kDirect));
 			}
+			//add the recursively traced mirror reflection:
 			Vector3f reflectedColor = calcReflectedLight(incidentRayDirection, intersectionPoint,
 				    intersectionNormal,model,skyBoxImageSphereTexture,depthLevel);
 				returnedColor.add(reflectedColor.mul(intersectedSphereMaterial.kReflection));
+			//add the recursively traced transmitted light:
 			Vector3f transmissionColor = calcTransmissionLight(incidentRayDirection, intersectionPoint, intersectionNormal, intersectionFromOutsideOfSphere,
 					intersectedSphereMaterial.refractiveIndex, model, skyBoxImageSphereTexture, depthLevel);
 			returnedColor.add(transmissionColor.mul(intersectedSphereMaterial.kTransmission));
-				return returnedColor;
+			
+			return returnedColor;
 		}
 		else {
+			// No sphere was hit: sample the background in the ray direction:
 			return skyBoxImageSphereTexture.sampleDirectionFromMiddle(incidentRayDirection);
 		}
 	}
@@ -239,6 +250,7 @@ public class WorldModel {
 	 * @return An IntersectionResults object containing information about the nearest intersection,
 	 *         or an empty IntersectionResults object if no intersection occurs. */	
 	private static IntersectionResults rayIntersection(Vector3f rayStart, Vector3f rayDirection,List<ModelSphere> spheres) {
+		// Scan every sphere and retain only the nearest valid hit:
 		IntersectionResults closestResult = null;
 		for( int i=0; i < spheres.size() ; i++) {
 			IntersectionResults res = rayIntersection(rayStart,rayDirection,spheres.get(i));
@@ -265,15 +277,21 @@ public class WorldModel {
 	 * @return The calculated lighting as a Vector3f representing color. */	
 	static Vector3f lightingEquation(Vector3f point, Vector3f PointNormal, Vector3f LightPos, Vector3f Kd,
 			Vector3f Ks, Vector3f Ka, float shininess) {
+		 // L unit direction from the surface point to the light:
 		Vector3f L = new Vector3f(LightPos).sub(point); //calculate the Light source vector. L=s-p
 		L.normalize();//normalize to find the location.
+		// R reflected light direction, R = 2(N dot L)N - L :
 		Vector3f R = new Vector3f(PointNormal).mul(2*(PointNormal.dot(L))).sub(L);
+		// V unit direction from the surface point to the camera at the origin:
 		Vector3f V = new Vector3f(point).mul(-1);
 		V.normalize();
-		Vector3f diffLight = new Vector3f(Kd).mul(Math.max(0,PointNormal.dot(L))); //calculate diffuse lighting according to the formula from lecture.
+		 // Diffuse = Kd * max(0, N dot L) :
+		Vector3f diffLight = new Vector3f(Kd).mul(Math.max(0,PointNormal.dot(L))); 
+		 // Specular = Ks * max(0, R dot V)^shininess:
 		float dotRV = Math.max(0,R.dot(V));
 		float specFactor = (float) java.lang.Math.pow(dotRV, shininess); 
 		Vector3f specLight = new Vector3f(Ks).mul(specFactor);
+		// Total local lighting = diffuse + ambient + specular :
 		Vector3f returnedColor = new Vector3f(diffLight).add(Ka).add(specLight); //return the diffLight color vector.
 		return returnedColor;
 	}
@@ -297,8 +315,10 @@ public class WorldModel {
 			SphereTexture intersectedSphereTexture,
 			Vector3f intersectedSphereKd,
 			float kTexture) {
+		// Sample the texture along the direction from the sphere center to the hit:
 		Vector3f directionVector = new Vector3f(intersectionPoint).sub(intersectedSphereCenter);
 		Vector3f intersectionTextureColor = intersectedSphereTexture.sampleDirectionFromMiddle(directionVector);
+		// Combined Kd = (1 - kTexture) * Kd + kTexture * textureColor :
 		Vector3f Kdt = new Vector3f(intersectedSphereKd).mul(1-kTexture).add(new Vector3f(intersectionTextureColor).mul(kTexture));
 		return Kdt;
 	}	
@@ -318,9 +338,12 @@ public class WorldModel {
 	 * @return {@code true} if the point is in shadow (i.e., the shadow ray intersects with any objects), {@code false} otherwise.
 	 */
 	static boolean isPointInShadow(Vector3f lightLocation,Vector3f point,Vector3f pointNormal,Model model) {
+		// Construct a unit shadow ray pointing toward the light:
 		Vector3f  lightLocationDirct = new Vector3f(lightLocation).sub(point);
 		lightLocationDirct.normalize();
+        // Offset the ray origin along the normal to reduce self-intersection:
 		Vector3f p = new Vector3f(pointNormal).mul((float) 0.05).add(point);
+        // Check whether the shadow ray intersects any sphere :
 		IntersectionResults res = rayIntersection(p,lightLocationDirct,model.spheres);
 		if (res != null) {
 			return true;
@@ -352,10 +375,13 @@ public class WorldModel {
 	                                   Model model, 
 	                                   SphereTexture skyBoxImageSphereTexture, 
 	                                   int depthLevel) {
+        // Mirror direction: R = I - 2(I dot N)N :
 		Vector3f reflectionRay = new Vector3f(incidentRayDirection);
 		float dot = incidentRayDirection.dot(intersectionNormal);
 		reflectionRay.sub(new Vector3f(intersectionNormal).mul(2*dot));
+        // Start slightly on the incident side of the surface :
 		Vector3f p = new Vector3f(intersectionNormal).mul((float) 0.05).add(intersectionPoint);
+        // Trace the reflected ray at the next recursion depth:
 		Vector3f reflectedColor = rayTracing(p,reflectionRay,model,skyBoxImageSphereTexture,depthLevel+1);
 		return reflectedColor;
 	}
@@ -392,12 +418,16 @@ public class WorldModel {
 	                                      Model model, 
 	                                      SphereTexture skyBoxImageSphereTexture, 
 	                                      int depthLevel) {
+        // The helper computes refraction using the index and entry/exit flag :
 		Vector3f transmissionRayDirection = YoursUtilities.calcTransmissionRay(incidentRayDirection, intersectionNormal,
 				refractiveIndexIntersectedSphere, intersectionFromOutsideOfSphere);
+        // A near-zero direction is treated as total internal reflection by this code:
 		if (transmissionRayDirection.length() < 0.001) {
 			return calcReflectedLight(incidentRayDirection, intersectionPoint, intersectionNormal, model, skyBoxImageSphereTexture, depthLevel+1);
 		}
+        // Offset opposite the normal to start on the transmitted side :
 		Vector3f p = new Vector3f(intersectionPoint).sub(new Vector3f(intersectionNormal).mul((float)0.05));
+        // Trace the transmitted ray at the next recursion depth :
 		Vector3f transmissionColor = new Vector3f(rayTracing(p,transmissionRayDirection, model, skyBoxImageSphereTexture, depthLevel+1));
 		return transmissionColor ;
 	}
