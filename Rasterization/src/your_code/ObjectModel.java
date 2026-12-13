@@ -169,25 +169,50 @@ public class ObjectModel {
 	
 	
 	private void rasterization(IntBufferWrapper intBufferWrapper, VertexData vertex1, VertexData vertex2, VertexData vertex3, Vector3f faceColor) {
-
+		//Calculate face normal
 		Vector3f faceNormal = new Vector3f(vertex2.pointEyeCoordinates).sub(vertex1.pointEyeCoordinates)
 					.cross(new Vector3f(vertex3.pointEyeCoordinates).sub(vertex1.pointEyeCoordinates))
 					.normalize();
-		
-
-
+			//Draw triangle vertices
 			intBufferWrapper.setPixel((int) vertex1.pointWindowCoordinates.x, (int) vertex1.pointWindowCoordinates.y, 1f, 1f, 1f);
 			intBufferWrapper.setPixel((int) vertex2.pointWindowCoordinates.x, (int) vertex2.pointWindowCoordinates.y, 1f, 1f, 1f);
 			intBufferWrapper.setPixel((int) vertex3.pointWindowCoordinates.x, (int) vertex3.pointWindowCoordinates.y, 1f, 1f, 1f);
-			
-
-
-
-		if (worldModel.displayType == DisplayTypeEnum.FACE_EDGES) {
+		if (worldModel.displayType == DisplayTypeEnum.FACE_EDGES) { //Draw triangle edges
 			drawLineDDA(intBufferWrapper, vertex1.pointWindowCoordinates, vertex2.pointWindowCoordinates, 1f,  1f, 1f);
 			drawLineDDA(intBufferWrapper, vertex2 .pointWindowCoordinates, vertex3.pointWindowCoordinates, 1f,  1f, 1f);
 			drawLineDDA(intBufferWrapper, vertex3.pointWindowCoordinates, vertex1.pointWindowCoordinates, 1f,  1f, 1f);
-		} else {
+		} else { 
+			//Get window coordinates
+			Vector3f p1 = vertex1.pointWindowCoordinates;
+			Vector3f p2 = vertex2.pointWindowCoordinates;
+			Vector3f p3 = vertex3.pointWindowCoordinates;
+			//Calculate bounding box
+			Vector4i boundingBox = calcBoundingBox(p1,p2,p3,intBufferWrapper.getImageWidth(),intBufferWrapper.getImageHeight());
+			//Initialize barycentric coordinates
+			BarycentricCoordinates barycentric = new BarycentricCoordinates(p1,p2,p3);
+			//Loop over pixels
+			for(int i=boundingBox.z;i<=boundingBox.w;i++) {
+				for(int j=boundingBox.x;j<=boundingBox.y;j++) {
+					//Calculate barycentric coordinates
+					barycentric.calcCoordinatesForPoint(j, i);
+					//Check if pixel is inside
+					if (barycentric.isPointInside()) {
+						//Create fragment data
+						FragmentData fragmentData = new FragmentData();
+						if (worldModel.displayType == DisplayTypeEnum.FACE_COLOR) { //Set face color
+							fragmentData.pixelColor = faceColor; //Get final pixel color
+						} else if (worldModel.displayType == DisplayTypeEnum.INTERPOlATED_VERTEX_COLOR) {
+						} else if (worldModel.displayType == DisplayTypeEnum.LIGHTING_FLAT) {
+						} else if (worldModel.displayType == DisplayTypeEnum.LIGHTING_GOURARD) {
+						} else if (worldModel.displayType == DisplayTypeEnum.LIGHTING_PHONG) {
+						} else if (worldModel.displayType == DisplayTypeEnum.TEXTURE) {
+						} else if (worldModel.displayType == DisplayTypeEnum.TEXTURE_LIGHTING) {
+						}
+						Vector3f pixelColor = fragmentProcessing(fragmentData);
+						intBufferWrapper.setPixel((int) j, (int) i, pixelColor); //Draw pixel
+					}
+				}
+			}
 			
 		}
 		
@@ -197,6 +222,7 @@ public class ObjectModel {
 	private Vector3f fragmentProcessing(FragmentData fragmentData) {
 		
 		if (worldModel.displayType == DisplayTypeEnum.FACE_COLOR) {
+			return fragmentData.pixelColor;
 		} else if (worldModel.displayType == DisplayTypeEnum.INTERPOlATED_VERTEX_COLOR) {
 		} else if (worldModel.displayType == DisplayTypeEnum.LIGHTING_FLAT) {
 		} else if (worldModel.displayType == DisplayTypeEnum.LIGHTING_GOURARD) {
@@ -265,9 +291,11 @@ public class ObjectModel {
 
 
 	static Vector4i calcBoundingBox(Vector3f p1, Vector3f p2, Vector3f p3, int imageWidth, int imageHeight) { 
-
-
-		return new Vector4i();
+		int minX = (int) Math.floor(Math.max(0,Math.min(p3.x,Math.min(p1.x,p2.x))));
+		int minY = (int) Math.floor(Math.max(0,Math.min(p3.y,Math.min(p1.y,p2.y))));
+		int maxX = (int)Math.ceil(Math.min(imageWidth-1, Math.max(p3.x,Math.max(p1.x,p2.x))));
+		int maxY = (int)Math.ceil(Math.min(imageHeight-1, Math.max(p3.y,Math.max(p1.y,p2.y))));
+		return new Vector4i(minX,maxX,minY,maxY);
 
 	}
 
