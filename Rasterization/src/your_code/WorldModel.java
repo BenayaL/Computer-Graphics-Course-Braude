@@ -71,26 +71,41 @@ public class WorldModel {
 		intBufferWrapper.imageClear();
 		clearZbuffer();
 		object1.initTransfomations();
-
+		float y= 0,x =0,z=0;
 		if (exercise.ordinal() == ExerciseEnum.EX_3_1_Object_transformation___translation.ordinal()) {
-
-
-
+			double theta = Math.random() * (2*Math.PI);
+			float tx=2 *(float) Math.cos(theta);
+			float ty=2 *(float) Math.sin(theta);
+			x+=tx;
+			y+=ty;
+			Matrix4f T = new Matrix4f().translate(x,y,z);
+			object1.setModelM(T);
 		}
 	
 		if (exercise.ordinal() == ExerciseEnum.EX_3_2_Object_transformation___scale.ordinal()) {
-			
-
-
+			double theta = counter * (2 * Math.PI / 60);
+			float s = (float) (1 + 0.1 * Math.cos(theta));
+			Matrix4f S = new Matrix4f().scale(s, s, s);
+			object1.setModelM(S);
 		}
 
 		if (exercise.ordinal() == ExerciseEnum.EX_3_3_Object_transformation___4_objects.ordinal()) {
-
-
-			
+		    // Bottom left
+		    Matrix4f M1 = new Matrix4f().translate(0, 0, 0).scale(0.5f);
+		    object1.setModelM(M1);
+		    object1.render(intBufferWrapper);
+		    // Bottom right
+		    Matrix4f M2 = new Matrix4f() .translate(300, 0, 0).scale(0.5f);
+		    object1.setModelM(M2);
+		    object1.render(intBufferWrapper);
+		    // Top left
+		    Matrix4f M3 = new Matrix4f().translate(0, 300, 0).scale(0.5f);
+		    object1.setModelM(M3);
+		    object1.render(intBufferWrapper);
+		    // Top right
+		    Matrix4f M4 = new Matrix4f().translate(300, 300, 0).scale(0.5f);
+		    object1.setModelM(M4);
 		}
-
-
 
 			if(projectionType==ProjectionTypeEnum.ORTHOGRAPHIC) {
 
@@ -105,9 +120,7 @@ public class WorldModel {
 
 
 			}
-			
-
-		
+					
 		object1.render(intBufferWrapper);
 	}
 	
