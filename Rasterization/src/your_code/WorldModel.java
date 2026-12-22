@@ -113,9 +113,12 @@ public class WorldModel {
 		}
 		// Create a viewport matrix covering the entire window
 		Matrix4f viewportM = YoursUtilities.createViewportMatrix(0f, 0f, imageWidth, imageHeight);
-
 		// Set the viewport matrix of the object
 		object1.setViewportM(viewportM);
+		// Create the view matrix based on the camera position
+		Matrix4f lookAtM = new Matrix4f().lookAt(cameraPos, cameraLookAtCenter, cameraUp);
+		// Update the object's view matrix
+		object1.setLookatM(lookAtM);
 
 		if (projectionType == ProjectionTypeEnum.PERSPECTIVE) {
 
