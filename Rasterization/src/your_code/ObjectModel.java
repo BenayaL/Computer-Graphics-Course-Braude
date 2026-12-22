@@ -116,20 +116,23 @@ public class ObjectModel {
 
 	private void vertexProcessing(IntBufferWrapper intBufferWrapper, VertexData vertex) {
 
-
-
 			// Initialize a 4D vector from the 3D vertex point
 			Vector4f t = new Vector4f(vertex.pointObjectCoordinates, 1f);
 	
 			// Transform only model transformation
 			modelM.transform(t);
+			lookatM.transform(t);
 			vertex.pointEyeCoordinates = new Vector3f(t.x, t.y, t.z);
+			projectionM.transform(t);
+			if(t.w != 0) {
+				t.div(t.w);
+				viewportM.transform(t);
+				vertex.pointWindowCoordinates = new Vector3f(t.x, t.y, t.z);
+			}
+			else {
+				ErrorLogger.getInstance().report("Cannot divide by zero");
+			}
 			
-			vertex.pointWindowCoordinates = new Vector3f(t.x, t.y, t.z);
-
-
-			
-
 		// transformation normal from object coordinates to eye coordinates v->normal
 		///////////////////////////////////////////////////////////////////////////////////
 		transformNormalFromObjectCoordToEyeCoordAndDrawIt(intBufferWrapper, vertex);
